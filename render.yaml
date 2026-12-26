@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: krikbuzz-live-api
+    runtime: node
+    plan: starter
+    numInstances: 1
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.3"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+  - type: web
+    name: krikbuzz-live
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.3"
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_WS_URL
+        sync: false
