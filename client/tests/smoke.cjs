@@ -11,12 +11,27 @@ async function run() {
       const Original = window.WebSocket;
       window.WebSocket = class extends Original {
         constructor(...args) {
+          if (
+            window.blockUntil > Date.now() &&
+            String(args[0]).includes("/ws?")
+          )
+            throw new Error("Test outage");
           super(...args);
           if (this.url.includes("/ws?")) window.matchSocket = this;
         }
       };
     });
+    await p.route(
+      "**/api/matches",
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await p.goto(process.argv[2] || "http://127.0.0.1:5173");
+    await see("Waiting for match data…");
+    await see("Match data unavailable. Retrying…");
     await see("● Live");
     await p.keyboard.press("Tab");
     assert.equal(await p.evaluate(() => document.activeElement.tagName), "A");
@@ -37,6 +52,10 @@ async function run() {
     await login("Create account");
     await click("Log out");
     await click("Log in");
+    await p.getByLabel("Email", { exact: true }).fill(email);
+    await p.getByLabel("Password", { exact: true }).fill(crypto.randomUUID());
+    await p.getByRole("button", { name: "Log in" }).click();
+    await see("Invalid email or password");
     await login("Log in");
     await see("● Live");
     const old = await p.locator(".score").innerText();
@@ -65,9 +84,11 @@ async function run() {
       await p.getByText(/Saved 6-10/).waitFor();
       console.log("Selection passed");
     }
-    await p.evaluate(() => {
+    const before = await p.evaluate(() => {
+      window.blockUntil = Date.now() + 3500;
       window.previous = window.matchSocket;
       window.previous.close();
+      return Number(document.querySelector(".ball").dataset.seq);
     });
     await see("● Reconnecting");
     await p.waitForFunction(
@@ -76,6 +97,19 @@ async function run() {
         window.matchSocket.readyState === 1,
     );
     await see("● Live");
+    await p.waitForFunction(
+      (n) => Number(document.querySelector(".ball").dataset.seq) > n,
+      before,
+    );
+    const feed = await p
+      .locator(".ball")
+      .evaluateAll((rows) => rows.map((r) => Number(r.dataset.seq)));
+    assert(
+      feed.includes(before) &&
+        feed.every((n, i) => !i || n === feed[i - 1] - 1),
+    );
+    await click("Leaderboard");
+    await p.getByRole("heading", { name: "Leaderboard" }).waitFor();
     console.log("UI checks passed");
   } finally {
     await browser.close();

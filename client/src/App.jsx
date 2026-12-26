@@ -281,7 +281,11 @@ function Centre({ page }) {
       {page === "board" ? (
         <Board board={board} />
       ) : !s ? (
-        <p>Waiting for match data…</p>
+        <p role="status">
+          {status === "Reconnecting"
+            ? "Match data unavailable. Retrying…"
+            : "Waiting for match data…"}
+        </p>
       ) : (
         <>
           <section className="hero">
@@ -345,7 +349,7 @@ function Centre({ page }) {
                   </h2>
                   {!balls.length && "Awaiting first delivery"}
                   {[...balls].reverse().map((b) => (
-                    <div className="ball" key={b.seq}>
+                    <div className="ball" data-seq={b.seq} key={b.seq}>
                       <small>
                         I{b.innings} · {b.over + 1}.{b.position}
                       </small>
