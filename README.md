@@ -63,6 +63,15 @@ In client run `npm run lint` and `npm run build`. For browser checks install pla
 
 The backend runs `npm ci --omit=dev` then `npm start` from server. The static site builds with `npm ci && npm run build` in client and publishes dist with a wildcard rewrite to index.html. Check /api/health, refresh /match directly, verify WSS and run the load script against the backend. See [Render Blueprint reference](https://render.com/docs/blueprint-spec).
 
+Once both services are live, run the read-only smoke check from the repository root, replacing both example origins with the assigned HTTPS origins without trailing slashes.
+
+```sh
+node server/scripts/verifyRender.js https://site.example.com https://api.example.com
+node server/scripts/load.js https://api.example.com
+```
+
+The first check verifies the static site, direct dashboard access, compiled API and WSS origins, health, CORS preflight and two consecutive deliveries. The second tests 50 connections and deliberate reconnect replay.
+
 ## Limits
 
 One API instance only. Rate limits and WebSocket subscriptions are in memory. Long history requests and full standings can grow large. Groq chooses from grounded templates and defaults to local wording without a key. No Redis, push notifications, offline mode, voice or innings summaries. Public deployment and a live provider call require separate verification.
