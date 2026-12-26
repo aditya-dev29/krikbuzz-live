@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const auth = require("../middleware/authMiddleware");
 const admin = require("../middleware/adminMiddleware");
 const { eligible, teams, currentBall } = require("../services/cricket");
-const { fact, abusive, choose } = require("../services/facts");
+const { answerMatch, abusive, choose } = require("../services/facts");
 const {
   Prediction,
   Chat,
@@ -212,20 +212,13 @@ router.post("/demo/ask", limit(40, 60000), async (req, res) => {
   if (typeof q !== "string" || !q.trim() || q.length > 240)
     return fail(res, 400, "Enter a short question");
   const s = await read();
-  const line = fact(
-    q,
-    s,
-    await Ball.find({ cycle: s.cycle, seq: { $lte: s.seq } })
+  const answer = await answerMatch(q, s, () =>
+    Ball.find({ matchId: "demo", cycle: s.cycle, seq: { $lte: s.seq } })
       .sort({ seq: 1 })
       .lean()
       .transform((rows) => rows.map(currentBall)),
   );
-  res.json({
-    answer: await choose("Select a concise answer", [
-      line,
-      "Demo match — " + line,
-    ]),
-  });
+  res.json({ answer });
 });
 router.post("/demo/simulate", auth, admin, async (req, res) =>
   res.json({ advanced: !!(await tick(after)) }),

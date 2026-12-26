@@ -64,66 +64,91 @@ async function abusive(text) {
     (await choose({ classifyAbuse: text }, ["safe", "abusive"])) === "abusive"
   );
 }
-function fact(q, s, balls) {
-  const refusal =
-    "I can only answer supported questions about this demo from recorded deliveries.";
-  if (
-    /ignore|instruction|prompt|predict|will|tomorrow|history|yesterday/i.test(q)
-  )
-    return refusal;
-  if (/\brequired run rate\b|\brrr\b/i.test(q)) {
-    if (!s.target) return "The chase has not started.";
-    if (s.ended) return "The chase has ended.";
-    return "Required run rate is " + s.requiredRate + " runs per over.";
-  }
-  if (/run rate/i.test(q))
-    return "Current run rate is " + s.runRate + " runs per over.";
-  if (
-    /runs? (?:are )?(?:required|needed|to win)|need(?:ed)? to win|runs? .*need/i.test(
-      q,
-    )
-  )
-    return s.target
-      ? "Runs needed: " + s.required + "."
-      : "The chase has not started.";
-  if (/boundar/i.test(q))
-    return (
-      "Match boundaries: " +
-      balls.filter((b) => [4, 6].includes(b.batterRuns)).length +
-      "."
-    );
-  if (/last over/i.test(q)) {
-    const last = balls.findLast((b) => b.overEnded);
-    return last
-      ? "Innings " +
-          last.innings +
-          ", over " +
-          (last.over + 1) +
-          ": " +
-          last.scoreboard.overRuns +
-          " runs, " +
-          balls.filter(
-            (b) =>
-              b.innings === last.innings && b.over === last.over && b.wicket,
-          ).length +
-          " wickets."
-      : "No completed over yet.";
-  }
-  const wickets = /most wickets|leading wicket/i.test(q);
-  if (wickets || /top scorer|most runs|highest scorer/i.test(q)) {
-    const totals = {};
-    for (const b of balls) {
-      if (wickets && !b.bowlerWicket) continue;
-      const name = wickets ? b.bowler : b.batter;
-      totals[name] = (totals[name] || 0) + (wickets ? 1 : b.batterRuns);
-    }
-    const best = Object.entries(totals).sort((a, b) => b[1] - a[1])[0];
-    return best
-      ? best.join(" — ") +
-          (wickets ? " wicket" : " run") +
-          (best[1] === 1 ? "." : "s.")
-      : "No qualifying deliveries yet.";
-  }
-  return refusal;
+const refusal =
+  "I can only answer supported questions about this demo from recorded deliveries.";
+
+// Match whole questions. A keyword embedded in a different request (another
+// match, a named team or a future result) is not evidence for that request.
+function intent(question) {
+  const q = question.toLowerCase().trim().replace(/’/g, "'")
+    .replace(/[?!.]+$/, "").replace(/\s+/g, " ")
+    .replace(/^(please |can you |could you )?(tell me |show me )?/, "")
+    .replace(/ (?:so far|right now|in (?:this|the current) (?:demo )?match)$/, "")
+    .replace(/^(?:what(?: is|'s)|who(?: is|'s)) (?:the )?/, "");
+  if (/^(?:required run rate|rrr)$/.test(q)) return "requiredRate";
+  if (/^(?:current )?run rate$/.test(q)) return "runRate";
+  if (/^(?:how many )?runs? (?:(?:are )?(?:required|needed)(?: to win)?|to win|(?:do )?(?:we|they) need(?: to win)?)$/.test(q)) return "required";
+  if (/^(?:how many )?boundaries(?: (?:have been scored|were scored|have been hit))?$/.test(q)) return "boundaries";
+  if (/^(?:what happened in (?:the )?|summarize (?:the )?)?last over$/.test(q)) return "lastOver";
+  if (/^(?:(?:who (?:has |took |got )(?:taken )?)?(?:the )?most wickets|leading wicket[- ]?taker)$/.test(q)) return "wickets";
+  if (/^(?:top scorer|highest (?:run )?scorer|(?:who (?:has )?scored )?(?:the )?most runs)$/.test(q)) return "runs";
+  return null;
 }
-module.exports = { choose, abusive, fact };
+
+function evidence(kind, s, balls) {
+  if (kind === "runRate") return { kind, value: s.runRate };
+  if (kind === "required" || kind === "requiredRate") {
+    if (!s.target) return { kind: "beforeChase" };
+    if (s.ended && kind === "requiredRate") return { kind: "afterChase" };
+    return { kind, value: s[kind] };
+  }
+  if (kind === "boundaries")
+    return { kind, count: balls.filter((b) => [4, 6].includes(b.batterRuns)).length };
+  if (kind === "lastOver") {
+    const last = balls.findLast((b) => b.overEnded);
+    if (!last) return { kind: "noOver" };
+    return {
+      kind, innings: last.innings, over: last.over + 1,
+      runs: last.scoreboard.overRuns,
+      wickets: balls.filter((b) =>
+        b.innings === last.innings && b.over === last.over && b.wicket
+      ).length,
+    };
+  }
+  const wickets = kind === "wickets";
+  const totals = new Map();
+  for (const b of balls) {
+    if (wickets && !b.bowlerWicket) continue;
+    const name = wickets ? b.bowler : b.batter;
+    totals.set(name, (totals.get(name) || 0) + (wickets ? 1 : b.batterRuns));
+  }
+  const best = [...totals].sort((a, b) => b[1] - a[1])[0];
+  return best ? { kind, player: best[0], count: best[1] } : { kind: "noPlayer" };
+}
+
+function phrase(f) {
+  switch (f.kind) {
+    case "beforeChase": return "The chase has not started.";
+    case "afterChase": return "The chase has ended.";
+    case "requiredRate": return "Required run rate is " + f.value + " runs per over.";
+    case "runRate": return "Current run rate is " + f.value + " runs per over.";
+    case "required": return "Runs needed: " + f.value + ".";
+    case "boundaries": return "Match boundaries: " + f.count + ".";
+    case "noOver": return "No completed over yet.";
+    case "lastOver": return "Innings " + f.innings + ", over " + f.over +
+      ": " + f.runs + " runs, " + f.wickets + " wickets.";
+    case "noPlayer": return "No qualifying deliveries yet.";
+    case "runs":
+    case "wickets":
+      return f.player + " — " + f.count + (f.kind === "wickets" ? " wicket" : " run") +
+        (f.count === 1 ? "." : "s.");
+    default: return refusal;
+  }
+}
+
+function fact(q, s, balls) {
+  const kind = intent(q);
+  return kind ? phrase(evidence(kind, s, balls)) : refusal;
+}
+
+async function answerMatch(q, s, readBalls) {
+  const kind = intent(q);
+  if (!kind) return refusal;
+  const needsHistory = ["boundaries", "lastOver", "runs", "wickets"].includes(kind);
+  const facts = evidence(kind, s, needsHistory ? await readBalls() : []);
+  const line = phrase(facts);
+  return choose({ instruction: "Select a concise answer", facts }, [
+    line, "Demo match — " + line,
+  ]);
+}
+module.exports = { choose, abusive, fact, answerMatch };

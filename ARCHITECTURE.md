@@ -175,8 +175,23 @@ server errors within budget. Each attempt has a 1.8-second timeout.
 | Feature | Local processing | Data sent to Groq |
 | --- | --- | --- |
 | Commentary | Every ball starts with generated text. A queue holding up to eight waiting items processes optional changes serially. A changed line is saved and broadcast by sequence. | A task and two candidate lines. |
-| Ask the Match | Captures the current sequence, reads that cycle through the captured point and computes a supported answer or refusal. | Two answer variants. The original question stays on the server. |
+| Ask the Match | Matches a whole question locally, then derives a typed fact from the captured match state or its delivery history. Unsupported requests are refused locally. | Only the requested fact, an instruction and two answer variants. The original question stays on the server. |
 | Fan chat | Normalizes and screens text locally first. A local rejection stops processing. | Chat text that passes the filter and the labels `safe` and `abusive`. The fallback is `safe`. |
+
+### What grounds an answer
+
+The Ask route reads the persisted `Match.state` once. Rates and chase requirements
+come directly from that snapshot. Only player totals, boundaries and the last
+completed over need a second query. That query selects `matchId = demo`, the
+captured cycle and `seq <= state.seq`, in ascending order. A delivery committed
+while the question is being answered cannot change those totals. Batter runs
+exclude extras and bowler wickets exclude run-outs.
+
+For example, a last-over question produces a fact containing the innings,
+one-based over number, runs and wickets. The server formats both allowed
+sentences from those fields before calling Groq. An arbitrary sentence, even
+one containing a plausible score, fails the index check. Whole-question
+matching can decline unfamiliar wording even when the data exists.
 
 ## Technical trade-offs
 
@@ -184,6 +199,10 @@ server errors within budget. Each attempt has a 1.8-second timeout.
   queue live in memory. Transactions protect stored state, but separate API
   instances would not share broadcasts or limits. Simulation pauses while
   the process is stopped.
+- **Hosting.** The repository blueprint specifies Starter. A running service's
+  plan is configured separately in Render. On a sleeping free instance, the
+  browser can show a cached preview during startup but cannot receive new
+  deliveries until the backend runs again. There is no background wake service.
 - **Consistency and storage.** Storing a scoreboard on every ball makes a
   consistent snapshot cheap to read. It duplicates state and requires a
   transaction-capable MongoDB deployment. The HTTP history endpoint has no
