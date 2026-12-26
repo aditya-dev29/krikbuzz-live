@@ -30,7 +30,7 @@ async function run() {
       { times: 1 },
     );
     await p.goto(process.argv[2] || "http://127.0.0.1:5173");
-    await see("Waiting for match data…");
+    await see("Loading latest score…");
     await see("Match data unavailable. Retrying…");
     await see("● Live");
     await p.keyboard.press("Tab");

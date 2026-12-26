@@ -274,7 +274,8 @@ function Badge({ ball: b }) {
   );
 }
 function Centre({ page }) {
-  const { status, balls, score: s, board, chat } = useWebSocket();
+  const { status, balls, score, board, chat, preview, waking } = useWebSocket();
+  const s = score ?? preview;
   return (
     <>
       <div className="strip">
@@ -283,96 +284,106 @@ function Centre({ page }) {
           ● {status}
         </strong>
       </div>
-      {page === "board" ? (
-        <Board board={board} />
-      ) : !s ? (
+      {!score && (
         <p role="status">
-          {status === "Reconnecting"
-            ? "Match data unavailable. Retrying…"
-            : "Waiting for match data…"}
+          {waking && status !== "Reconnecting"
+            ? "Waking up server... This can take about a minute."
+            : status === "Reconnecting"
+              ? "Match data unavailable. Retrying…"
+              : "Loading latest score…"}
         </p>
-      ) : (
-        <>
-          <section className="hero">
-            <div>
-              <small>
-                INNINGS {s.innings} {s.ended ? "· COMPLETE" : ""}
-              </small>
-              <h1>
-                {s.team} <span>vs</span>{" "}
-                {s.innings === 1 ? "Summit" : "Harbour"}
-              </h1>
-              <div className="score" aria-live="polite">
-                {s.runs}/{s.wickets} <small>{s.overs} ov</small>
-              </div>
-              <p>
-                Run rate <b>{s.runRate}</b>{" "}
-                {s.target && (
-                  <>
-                    {" "}
-                    · Target <b>{s.target}</b> · Need {s.required} · RRR{" "}
-                    {s.requiredRate}
-                  </>
-                )}
-              </p>
-            </div>
-            <div className="players">
-              {[
-                ["Striker", s.striker],
-                ["Non-striker", s.nonStriker],
-                ["Bowler", s.bowler],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  {k}
-                  <b>{v || "—"}</b>
+      )}
+      {page === "board"
+        ? score && <Board board={board} />
+        : s && (
+            <>
+              <section className="hero">
+                <div>
+                  <small>
+                    {!score && "LAST KNOWN SCORE · "}INNINGS {s.innings}{" "}
+                    {s.ended ? "· COMPLETE" : ""}
+                  </small>
+                  <h1>
+                    {s.team} <span>vs</span>{" "}
+                    {s.innings === 1 ? "Summit" : "Harbour"}
+                  </h1>
+                  <div className="score" aria-live="polite">
+                    {s.runs}/{s.wickets} <small>{s.overs} ov</small>
+                  </div>
+                  <p>
+                    Run rate <b>{s.runRate}</b>{" "}
+                    {s.target && (
+                      <>
+                        {" "}
+                        · Target <b>{s.target}</b> · Need {s.required} · RRR{" "}
+                        {s.requiredRate}
+                      </>
+                    )}
+                  </p>
                 </div>
-              ))}
-            </div>
-            <div className="row">
-              <small>RECENT</small>
-              {balls
-                .filter((b) => b.cycle === s.cycle && b.innings === s.innings)
-                .slice(-8)
-                .map((b) => (
-                  <Badge key={b.seq} ball={b} />
-                ))}
-              {s.freeHit && <strong>Free hit</strong>}
-            </div>
-          </section>
-          {page === "home" ? (
-            <Link className="cta" to="/match">
-              Open match centre →
-            </Link>
-          ) : (
-            <div className="grid">
-              <div>
-                <Composer />
-                <section>
-                  <h2>
-                    <Activity />
-                    Ball by ball
-                  </h2>
-                  {!balls.length && "Awaiting first delivery"}
-                  {[...balls].reverse().map((b) => (
-                    <div className="ball" data-seq={b.seq} key={b.seq}>
-                      <small>
-                        I{b.innings} · {b.over + 1}.{b.position}
-                      </small>
-                      <Badge ball={b} />
-                      {b.commentary}
+                <div className="players">
+                  {[
+                    ["Striker", s.striker],
+                    ["Non-striker", s.nonStriker],
+                    ["Bowler", s.bowler],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      {k}
+                      <b>{v || "—"}</b>
                     </div>
                   ))}
-                </section>
-              </div>
-              <aside>
-                <Picks s={s} />
-                <Board board={board} />
-                <Composer chat={chat} />
-              </aside>
-            </div>
+                </div>
+                {score && (
+                  <div className="row">
+                    <small>RECENT</small>
+                    {balls
+                      .filter(
+                        (b) => b.cycle === s.cycle && b.innings === s.innings,
+                      )
+                      .slice(-8)
+                      .map((b) => (
+                        <Badge key={b.seq} ball={b} />
+                      ))}
+                    {s.freeHit && <strong>Free hit</strong>}
+                  </div>
+                )}
+              </section>
+              {page === "home" ? (
+                <Link className="cta" to="/match">
+                  Open match centre →
+                </Link>
+              ) : (
+                score && (
+                  <div className="grid">
+                    <div>
+                      <Composer />
+                      <section>
+                        <h2>
+                          <Activity />
+                          Ball by ball
+                        </h2>
+                        {!balls.length && "Awaiting first delivery"}
+                        {[...balls].reverse().map((b) => (
+                          <div className="ball" data-seq={b.seq} key={b.seq}>
+                            <small>
+                              I{b.innings} · {b.over + 1}.{b.position}
+                            </small>
+                            <Badge ball={b} />
+                            {b.commentary}
+                          </div>
+                        ))}
+                      </section>
+                    </div>
+                    <aside>
+                      <Picks s={s} />
+                      <Board board={board} />
+                      <Composer chat={chat} />
+                    </aside>
+                  </div>
+                )
+              )}
+            </>
           )}
-        </>
-      )}
     </>
   );
 }
