@@ -1,31 +1,316 @@
-/* global.css - base styles shared by every page.
-   themes.css (CSS variables for Dark / Light mode) is added in Phase 7. */
-
-*,
-*::before,
-*::after {
+﻿* {
   box-sizing: border-box;
 }
-
-body {
+body,
+h1,
+h2 {
   margin: 0;
+}
+.app {
+  --bg: #08111f;
+  --card: #101e31;
+  --line: #263851;
+  --text: #f2f7ff;
+  --muted: #b0c1d7;
+  --green: #53edaf;
+  --tint: #103932;
   min-height: 100vh;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  background: #0b1220; /* dark navy - Dark Mode is the default theme */
-  color: #e6edf7;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+  padding-bottom: 4rem;
 }
-
-img {
-  max-width: 100%;
+.light {
+  --bg: #edf3f7;
+  --card: white;
+  --line: #cfdae4;
+  --text: #102439;
+  --muted: #435971;
+  --green: #006949;
+  --tint: #d4f5e6;
 }
-
-/* Used only by the Phase 1 setup-check page (removed in Phase 7) */
-.setup-check {
-  max-width: 480px;
-  margin: 15vh auto;
-  padding: 24px;
-  text-align: center;
-  border: 1px solid #223047;
-  border-radius: 12px;
+main,
+nav {
+  width: min(1120px, 93%);
+  margin: auto;
+}
+header,
+section {
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+nav,
+.row,
+.strip,
+h2,
+.brand,
+.inline,
+.ball {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+nav,
+.row {
+  flex-wrap: wrap;
+}
+nav {
+  padding: 16px 0;
+  font-weight: 600;
+  gap: clamp(10px, 2vw, 30px);
+}
+.brand {
+  font-size: 21px;
+  letter-spacing: -1px;
+  margin-right: auto;
+  gap: 5px;
+  color: var(--text);
+}
+strong,
+svg,
+a,
+.active {
+  color: var(--green);
+}
+a {
+  text-decoration: none;
+}
+nav a:not(.active, .cta) {
+  color: var(--text);
+}
+a:hover {
+  text-decoration: underline;
+}
+button,
+.cta,
+input {
+  border-radius: 10px;
+  padding: 11px 16px;
+  font: 600 15px system-ui;
+  border: 1px solid transparent;
+}
+button,
+.cta {
+  background: #57ecad;
+  color: #062d22;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+}
+button svg {
+  color: inherit;
+}
+button:hover,
+.cta:hover {
+  filter: brightness(0.9);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.quiet,
+input,
+.badge {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.quiet {
+  padding: 9px;
+  font-size: 14px;
+}
+:focus-visible {
+  outline: 3px solid #ec982a;
+  outline-offset: 3px;
+}
+.strip {
+  justify-content: space-between;
+  margin: 24px 0 16px;
+  letter-spacing: 1px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.strip,
+p,
+small,
+h1 span,
+.players,
+th {
+  color: var(--muted);
+}
+section {
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  align-items: center;
+  gap: 18px;
+  background:
+    radial-gradient(ellipse at 95% 0%, var(--tint), transparent 70%),
+    var(--card);
+}
+.hero .row {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  gap: 8px;
+}
+small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+h1 {
+  font-size: clamp(24px, 4vw, 40px);
+  letter-spacing: -1px;
+}
+h1 span {
+  font-size: 0.6em;
+}
+.score {
+  font-size: clamp(50px, 7vw, 82px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -3px;
+  font-variant-numeric: tabular-nums;
+}
+.score small {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+.players div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+}
+b {
+  color: var(--text);
+}
+p {
+  margin: 10px 0;
+}
+.badge {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  font: bold 14px system-ui;
+}
+.big {
+  background: #57ecad;
+  color: #09281e;
+}
+.out,
+.offline {
+  color: #e35c66;
+}
+.grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+h2 {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+.ball {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.ball small {
+  flex: 0 0 72px;
+  letter-spacing: 0;
+}
+.scroll {
+  max-height: 260px;
+  overflow: auto;
+}
+.inline,
+label {
+  margin-top: 16px;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+.auth {
+  max-width: 440px;
+  margin: 50px auto;
+}
+label {
+  display: block;
+  margin-bottom: 16px;
+}
+[role="status"]:not(:empty) {
+  display: block;
+  margin: 10px 0;
+}
+table {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  border-spacing: 0;
+}
+th,
+td {
+  padding: 8px 3px;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 800px) {
+  .grid,
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid aside {
+    grid-row: 1;
+  }
+  .hero {
+    gap: 10px;
+  }
+  .players div {
+    padding: 4px 0;
+  }
+  .strip {
+    font-size: 11px;
+  }
+  .row {
+    gap: 6px;
+  }
+}
+@media (max-width: 600px) {
+  nav a:not(.brand, .cta) {
+    order: 2;
+    width: 45%;
+    text-align: center;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .badge {
+    width: 28px;
+    height: 28px;
+  }
+  .ball {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .ball small {
+    flex-basis: 56px;
+  }
+  th,
+  td {
+    font-size: 12px;
+  }
 }

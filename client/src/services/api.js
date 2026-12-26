@@ -10,4 +10,9 @@ const api = axios.create({
   timeout: 10000,
 });
 
+api.interceptors.request.use(config => {
+  const session = JSON.parse(sessionStorage.getItem('fan') || 'null')
+  if (session) config.headers.Authorization = 'Bearer ' + session.token
+  return config
+})
 export default api;
