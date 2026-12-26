@@ -10,6 +10,7 @@ const {
   Match,
   Ball,
   read,
+  snapshot,
   balls,
   publish,
   tick,
@@ -117,14 +118,14 @@ function after(b) {
 const history = () =>
   Chat.find({}, "-_id").sort({ timestamp: -1 }).limit(40).lean();
 router.get("/", async (req, res) => {
-  const state = await read();
+  const {scoreboard:state,recent} = await snapshot();
   res.json([
     {
       id: "demo",
       teams,
       scoreboard: state,
       eligible: eligible(state),
-      recent: await balls(Math.max(0, state.seq - 30), state.seq),
+      recent,
     },
   ]);
 });

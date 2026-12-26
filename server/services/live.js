@@ -33,6 +33,37 @@ const balls = (since, end = Number.MAX_SAFE_INTEGER) =>
     .sort({ seq: 1 })
     .lean()
     .transform((rows) => rows.map(currentBall));
+
+// Each committed ball contains its atomic scoreboard. Read one indexed tail
+// instead of making two sequential round trips for state and history.
+async function snapshot() {
+  const tail = await Ball.find({ matchId: "demo" }, "-_id")
+    .sort({ seq: -1 })
+    .limit(30)
+    .lean();
+  if (!tail.length) {
+    const state = await read();
+    // The very first delivery may have committed between these two reads.
+    if (state.seq) {
+      const recent = await balls(Math.max(0, state.seq - 30), state.seq);
+      return {
+        scoreboard: state,
+        recent: recent.filter(
+          (b) => b.cycle === state.cycle && b.innings === state.innings,
+        ),
+      };
+    }
+    return { scoreboard: state, recent: [] };
+  }
+  const scoreboard = currentScore(tail[0].scoreboard);
+  const recent = tail
+    .filter(
+      (b) => b.cycle === scoreboard.cycle && b.innings === scoreboard.innings,
+    )
+    .reverse()
+    .map(currentBall);
+  return { scoreboard, recent };
+}
 let hub,
   busy = false,
   timer;
@@ -50,11 +81,12 @@ function attach(server) {
     try {
       const q = new URL(req.url, "http://localhost").searchParams;
       const raw = q.get("since") ?? "0";
-      let last = Number(raw),
+      const bootstrap = raw === "latest";
+      let last = bootstrap ? 0 : Number(raw),
         pending = [];
       if (
         q.get("matchId") !== "demo" ||
-        !/^\d+$/.test(raw) ||
+        (!bootstrap && !/^\d+$/.test(raw)) ||
         !Number.isSafeInteger(last)
       )
         return ws.close(1008);
@@ -76,7 +108,14 @@ function attach(server) {
         if (pending.length >= 128) return ws.terminate();
         pending.push([seq, data]);
       };
-      const high = (await read()).seq;
+      if (bootstrap) {
+        const initial = await snapshot();
+        last = initial.scoreboard.seq;
+        ws.output(
+          JSON.stringify({ type: "snapshot", matchId: "demo", ...initial }),
+        );
+      }
+      const high = bootstrap ? last : (await read()).seq;
       if (last > high) return ws.close(1008);
       while (last < high && ws.readyState === 1) {
         const batch = await balls(last, high).limit(64);
@@ -85,6 +124,10 @@ function attach(server) {
       }
       for (const item of pending) send(...item);
       pending = null;
+      if (q.get("ready") === "1")
+        ws.output(
+          JSON.stringify({ type: "ready", matchId: "demo", seq: last }),
+        );
     } catch {
       ws.terminate();
     }
@@ -177,6 +220,7 @@ module.exports = {
   Chat,
   Prediction,
   read,
+  snapshot,
   balls,
   publish,
   attach,

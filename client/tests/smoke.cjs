@@ -30,8 +30,7 @@ async function run() {
       { times: 1 },
     );
     await p.goto(process.argv[2] || "http://127.0.0.1:5173");
-    await see("Loading latest score…");
-    await see("Match data unavailable. Retrying…");
+    // Initial REST failure must not block the independent WebSocket snapshot.
     await see("● Live");
     await p.getByRole("heading", { name: "India vs Pakistan" }).waitFor();
     await see("SIMULATED T20 · DEMO");

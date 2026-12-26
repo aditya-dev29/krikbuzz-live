@@ -307,7 +307,7 @@ function Centre({ page }) {
                   <h1>
                     India <span>vs</span> Pakistan
                   </h1>
-                  <div className="score" aria-live="polite">
+                  <div className="score" data-seq={s.seq} aria-live="polite">
                     {s.runs}/{s.wickets} <small>{s.overs} ov</small>
                   </div>
                   <p>

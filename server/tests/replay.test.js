@@ -51,6 +51,38 @@ test("batched replay across cycles, followed by live chat", async () => {
   await live.Match.updateOne({ _id: "demo" }, { state });
   const snapshot = await request(app).get("/api/matches").expect(200);
   expect(snapshot.body[0].teams).toEqual(["Pakistan", "India"]);
+  const { scoreboard, recent } = snapshot.body[0];
+  expect(scoreboard).toEqual(state);
+  expect(recent.at(-1).seq).toBe(state.seq);
+  expect(
+    recent.every(
+      (b) =>
+        b.matchId === "demo" &&
+        b.innings === state.innings &&
+        b.cycle === state.cycle,
+    ),
+  ).toBe(true);
+  const bootstrap = new WS(
+    "ws://127.0.0.1:" +
+      server.address().port +
+      "/ws?matchId=demo&since=latest&ready=1",
+  );
+  try {
+    const messages = [];
+    await new Promise((resolve, reject) => {
+      bootstrap.on("error", reject);
+      bootstrap.on("message", (buf) => {
+        messages.push(JSON.parse(buf));
+        if (messages.length === 2) resolve();
+      });
+    });
+    expect(messages).toEqual([
+      { type: "snapshot", matchId: "demo", scoreboard, recent },
+      { type: "ready", seq: state.seq, matchId: "demo" },
+    ]);
+  } finally {
+    bootstrap.terminate();
+  }
   const stored = await request(app)
     .get("/api/matches/demo/balls?since=1")
     .expect(200);
