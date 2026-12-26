@@ -38,7 +38,7 @@ function limit(max, ms, key = (req) => req.ip) {
 }
 async function board() {
   const rows = await Prediction.aggregate([
-    { $match: { points: { $gte: 0 } } },
+    { $match: { matchId: "demo", points: { $gte: 0 } } },
     {
       $group: {
         _id: "$user",

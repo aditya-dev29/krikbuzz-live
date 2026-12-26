@@ -38,6 +38,18 @@ async function run() {
     await p.getByLabel("Switch theme").click();
     await p.reload();
     await p.locator(".light").waitFor();
+    await p.getByLabel("Switch theme").click();
+    await p.reload();
+    await p.locator(".app:not(.light)").waitFor();
+    assert.equal(await p.evaluate(() => localStorage.theme), "dark");
+    await click("Open match centre →");
+    await click("Log in to chat");
+    await click("Join as a fan");
+    await click("Already registered? Log in");
+    await click("Match");
+    if (await p.getByText("Log in to predict").count())
+      await click("Log in to predict");
+    await p.locator(".brand").click();
     await click("Log in");
     await click("Join as a fan");
     const email = crypto.randomUUID() + "@example.org",
@@ -63,7 +75,7 @@ async function run() {
       (t) => document.querySelector(".score").innerText !== t,
       old,
     );
-    for (const width of [375, 768, 1360]) {
+    for (const width of [320, 375, 768, 1360]) {
       await p.setViewportSize({ width, height: 850 });
       assert(
         await p.evaluate(
@@ -71,17 +83,42 @@ async function run() {
         ),
       );
     }
-    await click("Top scorer?");
-    await p
-      .getByText(/— .*runs\./)
-      .first()
-      .waitFor();
+    for (const label of [
+      "Top scorer?",
+      "Last over?",
+      "Most wickets?",
+      "Boundaries?",
+    ]) {
+      const response = p.waitForResponse(
+        (r) => r.url().endsWith("/demo/ask") && r.request().method() === "POST",
+      );
+      await click(label);
+      const { answer } = await (await response).json();
+      await see(answer);
+      assert(!answer.includes("only answer"));
+    }
+    await p.getByLabel("question", { exact: true }).fill("Who won last year?");
+    await p.getByLabel("Ask", { exact: true }).click();
+    await p.getByText(/only answer supported/).waitFor();
+    const lines = await p.locator(".ball").allTextContents();
+    assert(
+      lines.length > 0 &&
+        lines.every((text) => / (to|faces) .* — .+\./.test(text)),
+    );
     await p.getByLabel("text", { exact: true }).fill("Great shot!");
     await p.getByLabel("Send", { exact: true }).click();
     await see("Sent");
     if (await p.getByText("6-10", { exact: true }).count()) {
       await click("6-10");
       await p.getByText(/Saved 6-10/).waitFor();
+      for (const bucket of ["0-5", "11+"]) {
+        const response = p.waitForResponse(
+          (r) =>
+            r.url().endsWith("/predictions") && r.request().method() === "POST",
+        );
+        await click(bucket);
+        assert([200, 409].includes((await response).status()));
+      }
       console.log("Selection passed");
     }
     const before = await p.evaluate(() => {
@@ -110,6 +147,9 @@ async function run() {
     );
     await click("Leaderboard");
     await p.getByRole("heading", { name: "Leaderboard" }).waitFor();
+    await p.goto(new URL("/unknown", p.url()).href);
+    await click("Return home");
+    await see("Open match centre →");
     console.log("UI checks passed");
   } finally {
     await browser.close();

@@ -51,7 +51,9 @@ async function abusive(text) {
     .replace(/[4@]/g, "a")
     .replace(/1/g, "i")
     .replace(/0/g, "o")
-    .replace(/[^a-z]/g, "");
+    .replace(/[^a-z\s]/g, "")
+    .replace(/\b(?:[a-z]\s+){2,}[a-z]\b/g, (word) => word.replace(/\s/g, ""))
+    .replace(/kill\s+you/g, "killyou");
   if (
     /fuck|shit|bitch|idiot|kill(?:yourself|you)|asshole|moron|stupid|bastard/.test(
       normalized,
@@ -69,9 +71,18 @@ function fact(q, s, balls) {
     /ignore|instruction|prompt|predict|will|tomorrow|history|yesterday/i.test(q)
   )
     return refusal;
+  if (/\brequired run rate\b|\brrr\b/i.test(q)) {
+    if (!s.target) return "The chase has not started.";
+    if (s.ended) return "The chase has ended.";
+    return "Required run rate is " + s.requiredRate + " runs per over.";
+  }
   if (/run rate/i.test(q))
     return "Current run rate is " + s.runRate + " runs per over.";
-  if (/required|to win|needed/i.test(q))
+  if (
+    /runs? (?:are )?(?:required|needed|to win)|need(?:ed)? to win|runs? .*need/i.test(
+      q,
+    )
+  )
     return s.target
       ? "Runs needed: " + s.required + "."
       : "The chase has not started.";
@@ -108,7 +119,9 @@ function fact(q, s, balls) {
     }
     const best = Object.entries(totals).sort((a, b) => b[1] - a[1])[0];
     return best
-      ? best.join(" — ") + (wickets ? " wickets." : " runs.")
+      ? best.join(" — ") +
+          (wickets ? " wicket" : " run") +
+          (best[1] === 1 ? "." : "s.")
       : "No qualifying deliveries yet.";
   }
   return refusal;
