@@ -1,6 +1,6 @@
 ﻿# Krikbuzz Live
 
-A simulated T20 match centre. Harbour and Summit are fictional teams. One Express process runs the persistent scoring engine, REST API, native ws hub, fan chat, points leaderboard and optional Groq integration. The React 19 client uses Vite, Router, Axios, Lucide, Context and CSS variables. See [DESIGN.md](DESIGN.md) for replay, grounding and scaling.
+An India vs Pakistan T20 simulation with generated players and deliveries. All scores belong to the demo. One Express process runs the persistent scoring engine, REST API, native ws hub, fan chat, points leaderboard and optional Groq integration. The React 19 client uses Vite, Router, Axios, Lucide, Context and CSS variables. See [DESIGN.md](DESIGN.md) for replay, grounding and scaling.
 
 ## Setup
 

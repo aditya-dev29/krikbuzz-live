@@ -300,12 +300,12 @@ function Centre({ page }) {
               <section className="hero">
                 <div>
                   <small>
-                    {!score && "LAST KNOWN SCORE · "}INNINGS {s.innings}{" "}
+                    {!score && "LAST KNOWN SCORE · "}INNINGS {s.innings} ·{" "}
+                    {s.team} batting · {s.bowlingTeam} bowling{" "}
                     {s.ended ? "· COMPLETE" : ""}
                   </small>
                   <h1>
-                    {s.team} <span>vs</span>{" "}
-                    {s.innings === 1 ? "Summit" : "Harbour"}
+                    India <span>vs</span> Pakistan
                   </h1>
                   <div className="score" aria-live="polite">
                     {s.runs}/{s.wickets} <small>{s.overs} ov</small>

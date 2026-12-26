@@ -33,6 +33,13 @@ async function run() {
     await see("Loading latest score…");
     await see("Match data unavailable. Retrying…");
     await see("● Live");
+    await p.getByRole("heading", { name: "India vs Pakistan" }).waitFor();
+    await see("SIMULATED T20 · DEMO");
+    await p
+      .getByText(
+        /Pakistan batting · India bowling|India batting · Pakistan bowling/,
+      )
+      .waitFor();
     await p.keyboard.press("Tab");
     assert.equal(await p.evaluate(() => document.activeElement.tagName), "A");
     await p.getByLabel("Switch theme").click();

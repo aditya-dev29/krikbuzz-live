@@ -7,11 +7,11 @@ test("illegal extras, free hit and rotation", () => {
     freeHit: true,
     runs: 2,
     runRate: 0,
-    striker: "Harbour 1",
+    striker: "Pakistan 1",
   });
   expect(deliver(s, "caught").wicket).toBeNull();
   expect(deliver(s, "run-out").bowlerWicket).toBe(false);
-  expect(deliver(s, "bye").scoreboard.striker).toBe("Harbour 2");
+  expect(deliver(s, "bye").scoreboard.striker).toBe("Pakistan 2");
 });
 test("overs and chase", () => {
   let s = start();
@@ -20,8 +20,8 @@ test("overs and chase", () => {
     if (i === 5)
       expect(s).toMatchObject({
         overs: "1.0",
-        striker: "Harbour 2",
-        bowler: "Summit 8",
+        striker: "Pakistan 2",
+        bowler: "India 8",
       });
   }
   expect(next(s).target).toBe(1);

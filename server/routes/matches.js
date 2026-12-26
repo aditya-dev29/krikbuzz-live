@@ -2,7 +2,7 @@ const router = require("express").Router();
 const mongoose = require("mongoose");
 const auth = require("../middleware/authMiddleware");
 const admin = require("../middleware/adminMiddleware");
-const { eligible } = require("../services/cricket");
+const { eligible, teams, currentBall } = require("../services/cricket");
 const { fact, abusive, choose } = require("../services/facts");
 const {
   Prediction,
@@ -121,7 +121,7 @@ router.get("/", async (req, res) => {
   res.json([
     {
       id: "demo",
-      teams: ["Harbour", "Summit"],
+      teams,
       scoreboard: state,
       eligible: eligible(state),
       recent: await balls(Math.max(0, state.seq - 30), state.seq),
@@ -216,7 +216,8 @@ router.post("/demo/ask", limit(40, 60000), async (req, res) => {
     s,
     await Ball.find({ cycle: s.cycle, seq: { $lte: s.seq } })
       .sort({ seq: 1 })
-      .lean(),
+      .lean()
+      .transform((rows) => rows.map(currentBall)),
   );
   res.json({
     answer: await choose("Select a concise answer", [

@@ -33,29 +33,50 @@ test("batched replay across cycles, followed by live chat", async () => {
     history.push(b);
     state = b.scoreboard;
   }
-  await live.Ball.insertMany(history);
+  const old = history[1];
+  const legacy = JSON.parse(
+    JSON.stringify(old)
+      .replaceAll("Pakistan", "Harbour")
+      .replaceAll("India", "Summit"),
+  );
+  delete legacy.scoreboard.bowlingTeam;
+  expect(deliver(legacy.scoreboard, 1)).toEqual(
+    expect.objectContaining({
+      batter: old.scoreboard.striker,
+      bowler: old.scoreboard.bowler,
+      seq: 3,
+    }),
+  );
+  await live.Ball.insertMany(history.map((b) => (b === old ? legacy : b)));
   await live.Match.updateOne({ _id: "demo" }, { state });
+  const snapshot = await request(app).get("/api/matches").expect(200);
+  expect(snapshot.body[0].teams).toEqual(["Pakistan", "India"]);
+  const stored = await request(app)
+    .get("/api/matches/demo/balls?since=1")
+    .expect(200);
+  expect(stored.body.balls[0]).toEqual(old);
   const ws = new WS(
     "ws://127.0.0.1:" + server.address().port + "/ws?matchId=demo&since=1",
   );
   try {
     const received = [];
+    let replayed;
     await new Promise((resolve, reject) => {
       ws.on("error", reject);
       ws.on("message", (buf) => {
         const event = JSON.parse(buf);
         if (event.type === "ball") received.push(event.seq);
+        if (event.seq === 2) replayed = event.ball;
         if (event.seq === 145) resolve();
       });
     });
+    expect(replayed).toEqual(old);
     expect(received).toEqual(history.slice(1).map((b) => b.seq));
-    const signup = await request(app)
-      .post("/api/auth/signup")
-      .send({
-        email: "chat@example.org",
-        name: "Replay fan",
-        password: crypto.randomUUID(),
-      });
+    const signup = await request(app).post("/api/auth/signup").send({
+      email: "chat@example.org",
+      name: "Replay fan",
+      password: crypto.randomUUID(),
+    });
     const incoming = once(ws, "message");
     await request(app)
       .post("/api/matches/demo/chat")

@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const { WebSocketServer } = require("ws");
-const { start, deliver } = require("./cricket");
+const { start, deliver, currentScore, currentBall } = require("./cricket");
 function model(name, fields, index) {
   const schema = new mongoose.Schema(fields, {
     versionKey: false,
@@ -26,11 +26,13 @@ const Prediction = model(
   { points: { type: Number, index: true } },
   { user: 1, matchId: 1, cycle: 1, innings: 1, over: 1 },
 );
-const read = async () => (await Match.findById("demo").lean()).state;
+const read = async () =>
+  currentScore((await Match.findById("demo").lean()).state);
 const balls = (since, end = Number.MAX_SAFE_INTEGER) =>
   Ball.find({ matchId: "demo", seq: { $gt: since, $lte: end } }, "-_id")
     .sort({ seq: 1 })
-    .lean();
+    .lean()
+    .transform((rows) => rows.map(currentBall));
 let hub,
   busy = false,
   timer;

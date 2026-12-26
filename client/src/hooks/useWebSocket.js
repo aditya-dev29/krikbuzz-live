@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import api from "../services/api";
 
-const cacheKey = "demo-score:" + api.defaults.baseURL;
+const cacheKey = "demo-score:v2:" + api.defaults.baseURL;
 function readPreview() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(cacheKey));

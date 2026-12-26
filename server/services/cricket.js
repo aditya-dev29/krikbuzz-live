@@ -1,5 +1,39 @@
 ﻿const { randomUUID } = require("node:crypto");
-const teams = ["Harbour", "Summit"];
+const teams = ["Pakistan", "India"];
+// Preserve identifiers, scores and replay cursors in pre-rename matches.
+function rename(label) {
+  return (
+    label?.replace(/\b(Harbour|Summit)\b/g, (name) =>
+      name === "Harbour" ? teams[0] : teams[1],
+    ) ?? label
+  );
+}
+function currentScore(s) {
+  if (
+    !s ||
+    (s.bowlingTeam === teams[2 - s.innings] && s.team === teams[s.innings - 1])
+  )
+    return s;
+  return {
+    ...s,
+    team: teams[s.innings - 1],
+    bowlingTeam: teams[2 - s.innings],
+    striker: rename(s.striker),
+    nonStriker: rename(s.nonStriker),
+    bowler: rename(s.bowler),
+  };
+}
+function currentBall(b) {
+  const scoreboard = currentScore(b.scoreboard);
+  if (scoreboard === b.scoreboard) return b;
+  return {
+    ...b,
+    scoreboard,
+    batter: rename(b.batter),
+    bowler: rename(b.bowler),
+    commentary: rename(b.commentary),
+  };
+}
 const attack = (innings, over) => teams[2 - innings] + " " + (7 + (over % 5));
 function start(seq = 0, cycle = randomUUID(), target = null) {
   const innings = target === null ? 1 : 2,
@@ -7,6 +41,7 @@ function start(seq = 0, cycle = randomUUID(), target = null) {
   return {
     matchId: "demo",
     team,
+    bowlingTeam: teams[2 - innings],
     cycle,
     seq,
     innings,
@@ -28,7 +63,7 @@ function start(seq = 0, cycle = randomUUID(), target = null) {
   };
 }
 function next(s) {
-  if (!s.ended) return s;
+  if (!s.ended) return currentScore(s);
   return s.innings === 1
     ? start(s.seq, s.cycle, s.runs + 1)
     : start(s.seq, "cycle-" + s.seq);
@@ -141,4 +176,12 @@ function eligible(state) {
     over = Math.floor(s.legalBalls / 6) + Number(!!s.attempts);
   return over < 20 ? { cycle: s.cycle, innings: s.innings, over } : null;
 }
-module.exports = { deliver, start, next, eligible };
+module.exports = {
+  deliver,
+  start,
+  next,
+  eligible,
+  teams,
+  currentScore,
+  currentBall,
+};
