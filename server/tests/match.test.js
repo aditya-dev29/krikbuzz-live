@@ -12,16 +12,32 @@ beforeAll(async () => {
   await db.connectTestDatabase();
   await db.clearTestDatabase();
   await live.init();
-  const r = await request(app)
-    .post("/api/auth/signup")
-    .send({
-      name: "Test fan",
-      email: "test@example.org",
-      password: crypto.randomUUID(),
-    });
+  const r = await request(app).post("/api/auth/signup").send({
+    name: "Test fan",
+    email: "test@example.org",
+    password: crypto.randomUUID(),
+  });
   token = r.body.token;
 });
 afterAll(db.closeTestDatabase);
+test("seven-day signup token and expired session rejection on both writes", async () => {
+  const jwt = require("jsonwebtoken");
+  const { id, iat, exp } = jwt.verify(token, process.env.JWT_SECRET);
+  expect(exp - iat).toBe(7 * 24 * 3600);
+  const expired = jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: -60 });
+  for (const [route, body] of [
+    ["chat", { text: "Hello" }],
+    ["predictions", { innings: 1, over: 0, bucket: "6-10" }],
+  ]) {
+    await request(app)
+      .post(path + route)
+      .set("Authorization", "Bearer " + expired)
+      .send(body)
+      .expect(401, { error: "Invalid or expired token" });
+  }
+  expect(await live.Prediction.countDocuments()).toBe(0);
+  expect(await live.Chat.countDocuments()).toBe(0);
+});
 const post = (url, body) =>
   request(app)
     .post(path + url)

@@ -16,7 +16,8 @@ import {
   Activity,
   Sparkles,
 } from "lucide-react";
-import api from "./services/api";
+import { useEffect } from "react";
+import api, { getSession, saveSession } from "./services/api";
 import useWebSocket from "./hooks/useWebSocket";
 
 const ThemeContext = createContext(null);
@@ -38,7 +39,11 @@ function useAction() {
     try {
       set(await fn());
     } catch (e) {
-      set(e.response?.data?.error || "Connection failed. Please retry.");
+      set(
+        e.response?.status === 401 && e.config?.headers?.has("Authorization")
+          ? ""
+          : e.response?.data?.error || "Connection failed. Please retry.",
+      );
     } finally {
       wait(false);
     }
@@ -373,11 +378,25 @@ function Centre({ page }) {
 }
 export default function App() {
   const [light, change] = useState(localStorage.theme === "light");
-  const [session, update] = useState(
-    JSON.parse(sessionStorage.getItem("fan") || "null"),
-  );
+  const [session, update] = useState(getSession);
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    function invalidate() {
+      update(null);
+      setExpired(true);
+    }
+    window.addEventListener("fan-session-invalid", invalidate);
+    const controller = new AbortController();
+    if (getSession())
+      api.get("/auth/me", { signal: controller.signal }).catch(() => {});
+    return () => {
+      controller.abort();
+      window.removeEventListener("fan-session-invalid", invalidate);
+    };
+  }, []);
   function save(data) {
-    sessionStorage.setItem("fan", JSON.stringify(data));
+    saveSession(data);
+    setExpired(false);
     update(data);
   }
   function toggle() {
@@ -408,6 +427,12 @@ export default function App() {
               </nav>
             </header>
             <main>
+              {expired && (
+                <p role="alert">
+                  Your session is no longer valid.{" "}
+                  <Link to="/login">Log in again</Link>
+                </p>
+              )}
               <Routes>
                 <Route path="/" element={<Centre page="home" />} />
                 <Route path="/match" element={<Centre />} />

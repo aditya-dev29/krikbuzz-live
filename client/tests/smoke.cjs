@@ -63,6 +63,7 @@ async function run() {
     }
     await login("Create account");
     await click("Log out");
+    assert(await p.evaluate(() => sessionStorage.getItem("fan") === null));
     await click("Log in");
     await p.getByLabel("Email", { exact: true }).fill(email);
     await p.getByLabel("Password", { exact: true }).fill(crypto.randomUUID());
@@ -70,6 +71,32 @@ async function run() {
     await see("Invalid email or password");
     await login("Log in");
     await see("● Live");
+    // Exercise a rejected stored session without printing any credentials.
+    await p.evaluate(() =>
+      sessionStorage.setItem(
+        "fan",
+        JSON.stringify({ user: {}, token: "invalid" }),
+      ),
+    );
+    await p.getByLabel("text", { exact: true }).fill("Rejected session test");
+    await p.getByLabel("Send", { exact: true }).click();
+    await see("Log in again");
+    assert(await p.evaluate(() => sessionStorage.getItem("fan") === null));
+    await click("Log in again");
+    await login("Log in");
+    await p.reload();
+    await see("Log out");
+    await see("● Live");
+    const sent = new Set();
+    p.on("request", (req) => {
+      if (
+        req.method() === "POST" &&
+        /\/(chat|predictions)$/.test(req.url()) &&
+        /^Bearer \S+$/.test(req.headers().authorization || "")
+      ) {
+        sent.add(req.url().split("/").pop());
+      }
+    });
     const old = await p.locator(".score").innerText();
     await p.waitForFunction(
       (t) => document.querySelector(".score").innerText !== t,
@@ -108,7 +135,8 @@ async function run() {
     await p.getByLabel("text", { exact: true }).fill("Great shot!");
     await p.getByLabel("Send", { exact: true }).click();
     await see("Sent");
-    if (await p.getByText("6-10", { exact: true }).count()) {
+    await p.getByText("6-10", { exact: true }).waitFor({ timeout: 45000 });
+    {
       await click("6-10");
       await p.getByText(/Saved 6-10/).waitFor();
       for (const bucket of ["0-5", "11+"]) {
@@ -121,6 +149,7 @@ async function run() {
       }
       console.log("Selection passed");
     }
+    assert(sent.has("predictions") && sent.has("chat"));
     const before = await p.evaluate(() => {
       window.blockUntil = Date.now() + 3500;
       window.previous = window.matchSocket;
